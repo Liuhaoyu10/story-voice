@@ -44,7 +44,9 @@
   .speed select { background:#ffffff14; color:var(--text); border:1px solid #ffffff2a; border-radius:8px;
                   padding:4px 8px; font-size:.9rem; }
   .item .speed { margin:6px 0 0; }
-  .speed option { background:#232845; color:#f3f0ff; }
+  .speed select { color-scheme:dark; font-size:1rem; font-weight:600; color:#fff; background:#2d3358; }
+  .speed option { background:#232845 !important; color:#ffffff !important; font-size:1rem; }
+  .speed .tip { color:var(--accent); font-size:.8rem; }
   footer { color:var(--muted); font-size:.8rem; margin-top:28px; line-height:1.6; }
 </style>
 </head>
@@ -97,13 +99,14 @@ const STAGES = [[0, "☁️ 喚醒伺服器"], [45, "✍️ 寫故事中"], [80,
 let timer = null;
 // 倍速：所有播放器共用同一個設定，並記在瀏覽器裡，下次打開還是同一個速度
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5];
-let speed = Number(localStorage.getItem("speed")) || 1.0;
+const SUGGESTED = 1.1;
+let speed = Number(localStorage.getItem("speed")) || SUGGESTED;
 function applySpeed(a) { a.defaultPlaybackRate = a.playbackRate = speed; }
 function speedControl(audio) {
   const wrap = Object.assign(document.createElement("label"), { className: "speed" });
   const sel = document.createElement("select");
   sel.className = "speed-select";
-  for (const v of SPEEDS) sel.add(new Option(v.toFixed(1) + "x", v, false, v === speed));
+  for (const v of SPEEDS) sel.add(new Option(v.toFixed(1) + "x" + (v === SUGGESTED ? "（建議）" : ""), v, false, v === speed));
   sel.addEventListener("change", () => {
     speed = Number(sel.value);
     localStorage.setItem("speed", speed);
@@ -113,7 +116,8 @@ function speedControl(audio) {
   audio.addEventListener("loadedmetadata", () => applySpeed(audio));
   audio.addEventListener("play", () => applySpeed(audio));
   applySpeed(audio);
-  wrap.append("播放速度", sel);
+  wrap.append("播放速度", sel,
+    Object.assign(document.createElement("span"), { className: "tip", textContent: "建議 1.1 倍速聽起來最自然" }));
   audio.after(wrap);
 }
 // 手機和部分瀏覽器只允許「使用者點擊當下」開始播放；先在點擊時用一段無聲音檔解鎖播放器
