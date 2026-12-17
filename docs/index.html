@@ -87,7 +87,7 @@ async function loadQuota() {
   try {
     const q = await (await fetch(API + "/api/quota")).json();
     $("quota").textContent = `今天還剩 ${q.remaining} / ${q.limit} 個故事`;
-  } catch { $("quota").textContent = "　"; }
+  } catch { $("quota").textContent = "　"; setTimeout(loadQuota, 5000); }
 }
 
 // 後端不回報進度，依經過時間推估(以約 5 分鐘為準)，做好前最多到 95%
@@ -169,7 +169,7 @@ async function loadShelf() {
       });
       return d;
     }));
-  } catch {}
+  } catch { setTimeout(loadShelf, 5000); }  // 伺服器剛醒來時可能失敗，5 秒後再試
 }
 
 $("random").addEventListener("click", () => {
