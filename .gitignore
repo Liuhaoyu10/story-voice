@@ -1,0 +1,6 @@
+# 聲音模型與參考音是個人資料，不要上傳
+voice/
+outputs/
+.env
+__pycache__/
+*.pyc
