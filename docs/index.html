@@ -33,6 +33,13 @@
   #result h2 { margin:0 0 12px; color:var(--accent); }
   audio { width:100%; margin-bottom:14px; }
   #story { white-space:pre-wrap; line-height:1.9; color:var(--text); }
+  #shelf { margin-top:28px; }
+  #shelf h2 { font-size:1.15rem; margin:0 0 12px; }
+  .item { background:var(--card,#ffffff0d); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .item summary { cursor:pointer; font-weight:600; list-style:none; display:flex; justify-content:space-between; gap:10px; }
+  .item summary small { color:var(--muted); font-weight:400; white-space:nowrap; }
+  .item .text { white-space:pre-wrap; line-height:1.8; color:var(--muted); font-size:.92rem; margin-top:8px; }
+  .item audio { margin:10px 0 0; }
   footer { color:var(--muted); font-size:.8rem; margin-top:28px; line-height:1.6; }
 </style>
 </head>
@@ -58,6 +65,11 @@
       <div id="story"></div>
     </div>
   </div>
+  <section id="shelf">
+    <h2>📚 故事櫃</h2>
+    <p class="hint" id="shelf-empty">還沒有故事，做第一篇吧！</p>
+    <div id="shelf-list"></div>
+  </section>
   <footer>故事由 Claude 撰寫，聲音以 AI 合成(BreezyVoice + RVC)，不代表本人真的念過。<br>
     每天名額有限，用完就明天再來。</footer>
 </main>
@@ -111,6 +123,29 @@ function stopProgress(done) {
   }
 }
 
+async function loadShelf() {
+  try {
+    const { stories } = await (await fetch(API + "/api/stories")).json();
+    $("shelf-empty").style.display = stories.length ? "none" : "block";
+    $("shelf-list").replaceChildren(...stories.map(st => {
+      const d = document.createElement("details");
+      d.className = "item";
+      const sum = document.createElement("summary");
+      sum.append(st.title, Object.assign(document.createElement("small"), { textContent: st.created }));
+      d.append(sum);
+      d.addEventListener("toggle", () => {
+        if (!d.open || d.querySelector("audio")) return;
+        const a = Object.assign(document.createElement("audio"),
+          { controls: true, preload: "none", src: `${API}/api/stories/${st.id}/audio` });
+        const t = Object.assign(document.createElement("div"), { className: "text", textContent: st.story });
+        d.append(a, t);
+        a.play().catch(() => {});
+      });
+      return d;
+    }));
+  } catch {}
+}
+
 $("random").addEventListener("click", () => {
   $("topic").value = RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)];
   $("form").requestSubmit();
@@ -143,6 +178,7 @@ $("form").addEventListener("submit", async e => {
         $("result").style.display = "block";
         $("status").textContent = "";
         stopProgress(true);
+        loadShelf();
         $("audio").play().catch(() => {
           $("status").textContent = "🔊 故事做好了！請按下面播放器的 ▶ 開始聽。";
         });
@@ -158,6 +194,7 @@ $("form").addEventListener("submit", async e => {
   }
 });
 loadQuota();
+loadShelf();
 </script>
 </body>
 </html>

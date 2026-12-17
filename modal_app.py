@@ -94,7 +94,29 @@ class Narrator:
         return audio
 
 
-@app.function(image=web_image, secrets=[anthropic_secret], timeout=900)
+STORIES = "/data/stories"  # 故事櫃：每篇一個 .json(文字) + .mp3(聲音)
+STORY_ID = r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$"
+
+
+def save_story(topic: str, title: str, story: str, audio: bytes) -> str:
+    import json
+    import os
+    import secrets
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Asia/Taipei"))
+    sid = now.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
+    os.makedirs(STORIES, exist_ok=True)
+    with open(f"{STORIES}/{sid}.mp3", "wb") as f:
+        f.write(audio)
+    with open(f"{STORIES}/{sid}.json", "w", encoding="utf-8") as f:
+        json.dump({"id": sid, "topic": topic, "title": title, "story": story,
+                   "created": now.strftime("%Y-%m-%d %H:%M")}, f, ensure_ascii=False)
+    data.commit()
+    return sid
+
+
+@app.function(image=web_image, secrets=[anthropic_secret], volumes={"/data": data}, timeout=900)
 def make_story(topic: str, quota_key: str, ip_key: str) -> dict:
     from story_voice.writer import StoryRefused, write_story
     try:
@@ -103,7 +125,8 @@ def make_story(topic: str, quota_key: str, ip_key: str) -> dict:
         _refund(quota_key, ip_key)  # 被擋下的主題不算次數
         return {"ok": False, "error": str(e)}
     audio = Narrator().narrate.remote(title, story)
-    return {"ok": True, "title": title, "story": story, "audio": base64.b64encode(audio).decode()}
+    sid = save_story(topic, title, story, audio)
+    return {"ok": True, "id": sid, "title": title, "story": story, "audio": base64.b64encode(audio).decode()}
 
 
 def _refund(quota_key, ip_key):
@@ -111,14 +134,20 @@ def _refund(quota_key, ip_key):
         quota[k] = max(0, quota.get(k, 1) - 1)
 
 
-@app.function(image=web_image, max_containers=1)
+@app.function(image=web_image, volumes={"/data": data}, max_containers=1)
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app()
 def web():
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
+    import json
+    import os
+    import re
+    import time
+
     from fastapi import FastAPI, HTTPException, Request
+    from fastapi.responses import FileResponse
     from fastapi.middleware.cors import CORSMiddleware
     from pydantic import BaseModel
 
@@ -158,6 +187,35 @@ def web():
         quota[ip_key] = quota.get(ip_key, 0) + 1
         call = make_story.spawn(topic, day_key, ip_key)
         return {"id": call.object_id, "remaining": DAILY_LIMIT - used - 1}
+
+    last_reload = [0.0]
+
+    def refresh():
+        if time.time() - last_reload[0] > 10:  # 最多 10 秒同步一次，看到新存的故事
+            data.reload()
+            last_reload[0] = time.time()
+
+    @api.get("/api/stories")
+    def list_stories():
+        refresh()
+        if not os.path.isdir(STORIES):
+            return {"stories": []}
+        items = []
+        for name in sorted(os.listdir(STORIES), reverse=True):
+            if name.endswith(".json"):
+                with open(f"{STORIES}/{name}", encoding="utf-8") as f:
+                    items.append(json.load(f))
+        return {"stories": items}
+
+    @api.get("/api/stories/{sid}/audio")
+    def story_audio(sid: str):
+        if not re.match(STORY_ID, sid):
+            raise HTTPException(404, "找不到這個故事")
+        refresh()
+        path = f"{STORIES}/{sid}.mp3"
+        if not os.path.exists(path):
+            raise HTTPException(404, "找不到這個故事")
+        return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
 
     @api.get("/api/story/{call_id}")
     def get_story(call_id: str):
