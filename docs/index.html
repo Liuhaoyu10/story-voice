@@ -20,6 +20,8 @@
   button { padding:14px 18px; border:none; border-radius:12px; background:var(--accent); color:#2a2300;
            font-weight:700; font-size:1rem; cursor:pointer; }
   button:disabled { opacity:.5; cursor:wait; }
+  #random { margin-top:10px; width:100%; background:transparent; color:var(--accent);
+            border:1.5px dashed var(--accent); font-weight:600; }
   .hint { color:var(--muted); font-size:.9rem; margin:12px 0 0; }
   #status { margin:20px 0 0; line-height:1.6; }
   #result { display:none; margin-top:20px; }
@@ -38,6 +40,7 @@
       <input id="topic" maxlength="30" placeholder="例如：一隻怕黑的小貓頭鷹" required>
       <button id="go">說故事</button>
     </form>
+    <button id="random" type="button">🎲 不知道聽什麼？來個隨機故事</button>
     <p class="hint" id="quota">　</p>
     <div id="status"></div>
     <div id="result">
@@ -53,6 +56,7 @@
 const API = "https://a272455473--story-voice-web.us-east.modal.run";
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const RANDOM_TOPICS = ["一隻怕黑的小貓頭鷹", "想去月亮旅行的小兔子", "會發光的小烏龜", "不會飛的小雲朵", "迷路的小星星", "愛唱歌的小青蛙", "找不到家的小蝸牛", "想長高的小樹苗", "害羞的小刺蝟", "喜歡數星星的小熊", "掉進牛奶裡的小餅乾", "會說話的舊枕頭", "下雨天的小水坑", "睡不著的小獅子", "收集夢的小精靈", "想學游泳的小雞", "怕冷的小企鵝", "會變色的小魚", "跑得很慢的小火車", "住在燈塔裡的老貓", "想交朋友的小怪獸", "在夜裡散步的小狐狸", "愛吃棉花糖雲的小龍", "幫月亮擦亮的掃把星", "一顆想旅行的蒲公英種子", "忘了怎麼笑的小丑魚", "怕打雷的小狗", "想當太陽的小螢火蟲", "住在茶杯裡的小老鼠", "會飛的紅色雨傘", "愛打瞌睡的鬧鐘", "掉了一顆牙的小河馬", "想看雪的小椰子樹", "每天早起的小公雞", "想要翅膀的小豬", "在海底開麵包店的章魚", "會講故事的老爺爺樹", "找媽媽的小鴨子", "喜歡畫畫的小松鼠", "第一次搭飛機的小熊", "討厭洗澡的小象", "想摘星星的長頸鹿", "被風吹走的小帽子", "住在鞋盒裡的小倉鼠", "怕高的小鳥", "夜裡送信的月亮郵差", "愛整理房間的小浣熊", "森林裡的音樂會", "下雪天的第一個雪人", "會跳舞的小蘑菇", "想變成彩虹的小水滴", "迷糊的聖誕老公公", "數羊數到睡著的小牧童", "不想睡覺的小月亮", "搬新家的小螃蟹", "會開花的魔法鉛筆", "愛哭的小雨雲", "想當船長的小紙船", "在屋頂上看星星的小貓", "一起分享蘋果的好朋友", "學騎腳踏車的小企鵝", "跟影子玩捉迷藏的小男孩", "會唱搖籃曲的風", "迷路的小蜜蜂", "想去看海的小山羊", "夜市裡的小燈籠", "外婆家的老黃狗", "想學寫字的小猴子", "在雲上蓋房子的小鳥", "跟月亮說晚安的小女孩", "喜歡收集石頭的小水獺", "第一天上學的小斑馬", "會變大變小的魔法餅乾", "守護花園的小瓢蟲", "住在星星上的小牧羊人", "愛幫忙的小螞蟻", "怕水的小海豹", "冬眠睡過頭的小熊", "會說故事的貝殼", "想環遊世界的小行李箱", "在玉山上看日出的小黑熊", "日月潭裡的小船", "喜歡喝珍珠奶茶的小熊貓", "廟口的小石獅", "中秋節的月餅兔子", "過年時怕鞭炮聲的小貓", "端午節划龍舟的小青蛙", "颱風天躲在家的小麻雀", "幫爺爺種稻的小水牛", "台北101上的小鴿子", "淡水河邊的夕陽", "墾丁海邊的小寄居蟹", "想跟媽媽一起睡的小袋鼠", "會做甜甜夢的小被子", "喜歡聽雨聲的小烏鴉", "弄丟顏色的小彩虹", "想學吹口哨的小鯨魚", "半夜偷偷長大的小竹筍", "星星做的晚安毯子", "送晚安給大家的小月亮"];
 
 async function loadQuota() {
   try {
@@ -61,13 +65,18 @@ async function loadQuota() {
   } catch { $("quota").textContent = "　"; }
 }
 
+$("random").addEventListener("click", () => {
+  $("topic").value = RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)];
+  $("form").requestSubmit();
+});
+
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
   const topic = $("topic").value.trim();
   if (!topic) return;
-  $("go").disabled = true;
+  $("go").disabled = $("random").disabled = true;
   $("result").style.display = "none";
-  $("status").textContent = "✍️ 正在寫故事、錄音中… 大約要 1～3 分鐘，很久沒人用的話會再多等 1 分鐘開機。";
+  $("status").textContent = "✍️ 正在寫故事、錄音中… 大約要 3～7 分鐘，請不要關掉網頁。";
   try {
     const r = await fetch(API + "/api/story", {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({topic}),
@@ -96,7 +105,7 @@ $("form").addEventListener("submit", async e => {
   } catch (err) {
     $("status").textContent = "😢 " + err.message;
   } finally {
-    $("go").disabled = false;
+    $("go").disabled = $("random").disabled = false;
   }
 });
 loadQuota();
