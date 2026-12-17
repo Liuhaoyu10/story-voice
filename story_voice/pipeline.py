@@ -14,30 +14,34 @@ import time
 from pathlib import Path
 
 from .rvc_convert import RVCConverter
-from .tts import synthesize
+from .tts import DEFAULT_MODEL, BreezyEngine
 from .writer import write_story
 
 
 class StoryVoice:
-    def __init__(self, voice_dir, breezy_dir, suite_dir, models_dir, breezy_python, out_dir="outputs"):
+    def __init__(self, voice_dir, breezy_dir, suite_dir, models_dir, out_dir="outputs", breezy_model=DEFAULT_MODEL):
         self.voice_dir = Path(voice_dir).resolve()
-        self.breezy_dir = Path(breezy_dir).resolve()
-        self.breezy_python = breezy_python
         self.out_dir = Path(out_dir).resolve()
         self.out_dir.mkdir(parents=True, exist_ok=True)
+        t = time.time()
+        self.breezy = BreezyEngine(breezy_dir, breezy_model)  # 要比 RVC 先載入(utils 撞名)
         index = self.voice_dir / "voice.index"
         self.rvc = RVCConverter(suite_dir, models_dir, self.voice_dir / "voice.pth",
                                 index if index.exists() else None)
         self.ref_wav = self.voice_dir / "ref.wav"
         self.ref_text = (self.voice_dir / "ref.txt").read_text(encoding="utf-8").strip()
+        print(f"[計時] 載入模型 {time.time() - t:.0f} 秒")
 
     def from_text(self, title: str, story: str, index_rate=0.75) -> Path:
         stem = time.strftime("%Y%m%d-%H%M%S") + "_" + re.sub(r'[\\/:*?"<>|\s]', "", title)[:20]
         raw = self.out_dir / f"{stem}_raw.wav"
         converted = self.out_dir / f"{stem}_rvc.wav"
         mp3 = self.out_dir / f"{stem}.mp3"
-        synthesize(story, raw, self.breezy_dir, self.ref_wav, self.ref_text, python=self.breezy_python)
+        t = time.time()
+        self.breezy.synthesize(story, raw, self.ref_wav, self.ref_text)
+        t2 = time.time()
         self.rvc.convert(raw, converted, index_rate=index_rate)
+        print(f"[計時] BreezyVoice {t2 - t:.0f} 秒，RVC {time.time() - t2:.0f} 秒")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(converted), "-b:a", "192k", str(mp3)], check=True)
         (self.out_dir / f"{stem}.txt").write_text(f"{title}\n\n{story}\n", encoding="utf-8")
         raw.unlink(missing_ok=True)
@@ -45,7 +49,9 @@ class StoryVoice:
         return mp3
 
     def from_topic(self, topic: str, index_rate=0.75) -> tuple[str, str, Path]:
+        t = time.time()
         title, story = write_story(topic)
+        print(f"[計時] Claude 寫故事 {time.time() - t:.0f} 秒")
         return title, story, self.from_text(title, story, index_rate=index_rate)
 
 
@@ -67,18 +73,21 @@ def main():
     p.add_argument("--title", default="故事")
     p.add_argument("--voice-dir", required=True)
     p.add_argument("--breezy-dir", required=True)
-    p.add_argument("--breezy-python", required=True)
+    p.add_argument("--breezy-model", default=DEFAULT_MODEL)
     p.add_argument("--suite-dir", required=True)
     p.add_argument("--models-dir", required=True)
     p.add_argument("--out-dir", default="outputs")
+    p.add_argument("--again", help="(測試用)再念一段文字")
     a = p.parse_args()
-    sv = StoryVoice(a.voice_dir, a.breezy_dir, a.suite_dir, a.models_dir, a.breezy_python, a.out_dir)
+    sv = StoryVoice(a.voice_dir, a.breezy_dir, a.suite_dir, a.models_dir, a.out_dir, a.breezy_model)
     if a.topic:
         title, story, mp3 = sv.from_topic(a.topic)
         print(title, "\n", story)
     else:
         mp3 = sv.from_text(a.title, a.text)
     print("saved", mp3)
+    if a.again:  # 測試用：同一次執行再念一篇，看模型留在記憶體裡的速度
+        print("saved", sv.from_text(a.title + "2", a.again))
 
 
 if __name__ == "__main__":

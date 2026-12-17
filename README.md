@@ -55,3 +55,9 @@ python -m story_voice.pipeline --topic "一隻想學游泳的小雞" --voice-dir
 | `scripts/patch_breezyvoice.py` | 讓 BreezyVoice 能在新版 PyTorch 上執行的修補 |
 | `scripts/build_notebook.py` | 產生 Colab 筆記本 |
 | `colab/story_voice.ipynb` | Colab 筆記本 |
+
+## 公開網站版(Modal + GitHub Pages)
+
+- 網頁：`docs/index.html`(GitHub Pages)
+- 後端：`modal_app.py`，GPU 用 L4，閒置 2 分鐘自動關機；全站每天最多 20 篇、每人每天 3 篇
+- 部署：`python -m modal deploy modal_app.py`(需先建好 Secret `anthropic` 與 Volume `story-voice`，見檔案開頭說明)

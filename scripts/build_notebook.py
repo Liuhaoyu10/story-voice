@@ -71,8 +71,8 @@ OUT_DIR = "/content/drive/MyDrive/story-voice/outputs"  #@param {type:"string"}
 
 sys.path.insert(0, "/content/story-voice")
 from story_voice.pipeline import StoryVoice
-sv = StoryVoice(VOICE_DIR, "/content/BreezyVoice", "/content/TTS-Audio-Suite",
-                "/content/rvc_models", sys.executable, OUT_DIR)
+print("載入模型中(第一次會先下載，約 2~5 分鐘)...")
+sv = StoryVoice(VOICE_DIR, "/content/BreezyVoice", "/content/TTS-Audio-Suite", "/content/rvc_models", OUT_DIR)
 print("準備完成，可以到下一格產生故事")
 """, form=True),
     code("""
