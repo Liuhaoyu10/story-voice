@@ -155,7 +155,7 @@ function stopProgress(done) {
 
 async function loadShelf() {
   try {
-    const { stories } = await (await fetch(API + "/api/stories")).json();
+    const { stories } = await (await fetch(API + "/api/stories", { cache: "no-store" })).json();
     $("shelf-empty").style.display = stories.length ? "none" : "block";
     $("shelf-list").replaceChildren(...stories.map(st => {
       const d = document.createElement("details");
