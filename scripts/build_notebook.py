@@ -60,7 +60,9 @@ print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "�
     code("""
 #@title 2. 連接 Google Drive 與載入模型
 from google.colab import drive, userdata
-import os, sys
+import os, sys, time
+os.environ["TZ"] = "Asia/Taipei"  # 檔名用台北時間
+time.tzset()
 drive.mount("/content/drive")
 os.environ["ANTHROPIC_API_KEY"] = userdata.get("ANTHROPIC_API_KEY")
 
