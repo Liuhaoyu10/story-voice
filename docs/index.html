@@ -78,6 +78,13 @@ async function loadQuota() {
 const EXPECTED_SEC = 300;
 const STAGES = [[0, "☁️ 喚醒伺服器"], [45, "✍️ 寫故事中"], [80, "🎙️ 錄音中"], [250, "🪄 換成皓宇的聲音"]];
 let timer = null;
+// 手機和部分瀏覽器只允許「使用者點擊當下」開始播放；先在點擊時用一段無聲音檔解鎖播放器
+const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+function unlockAudio() {
+  const a = $("audio");
+  a.src = SILENT;
+  a.play().then(() => a.pause()).catch(() => {});
+}
 function startProgress() {
   const t0 = Date.now();
   $("progress").style.display = "block";
@@ -114,6 +121,7 @@ $("form").addEventListener("submit", async e => {
   const topic = $("topic").value.trim();
   if (!topic) return;
   $("go").disabled = $("random").disabled = true;
+  unlockAudio();
   $("result").style.display = "none";
   $("status").textContent = "大約要 3～7 分鐘，請不要關掉網頁。";
   startProgress();
@@ -135,7 +143,9 @@ $("form").addEventListener("submit", async e => {
         $("result").style.display = "block";
         $("status").textContent = "";
         stopProgress(true);
-        $("audio").play().catch(() => {});
+        $("audio").play().catch(() => {
+          $("status").textContent = "🔊 故事做好了！請按下面播放器的 ▶ 開始聽。";
+        });
         break;
       }
       if (s.detail) throw new Error(s.detail);
