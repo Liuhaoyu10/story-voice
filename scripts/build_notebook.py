@@ -52,7 +52,7 @@ sh(f"{{sys.executable}} /content/story-voice/scripts/patch_breezyvoice.py /conte
 # 沿用 Colab 內建的 torch，只補裝缺的套件
 sh("pip install -q conformer==0.3.2 diffusers hydra-core HyperPyYAML inflect lightning openai-whisper "
    "onnxruntime-gpu opencc-python-reimplemented g2pw wetext faiss-cpu pyworld praat-parselmouth "
-   "torchcrepe torchfcpe einops anthropic")
+   "torchcrepe torchfcpe einops wget gdown anthropic")
 
 import torch
 print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "沒有 GPU！請改成 T4 GPU 執行階段")
