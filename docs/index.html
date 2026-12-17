@@ -40,6 +40,10 @@
   .item summary small { color:var(--muted); font-weight:400; white-space:nowrap; }
   .item .text { white-space:pre-wrap; line-height:1.8; color:var(--muted); font-size:.92rem; margin-top:8px; }
   .item audio { margin:10px 0 0; }
+  .speed { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:.85rem; margin:-6px 0 12px; }
+  .speed select { background:#ffffff14; color:var(--text); border:1px solid #ffffff2a; border-radius:8px;
+                  padding:4px 8px; font-size:.9rem; }
+  .item .speed { margin:6px 0 0; }
   footer { color:var(--muted); font-size:.8rem; margin-top:28px; line-height:1.6; }
 </style>
 </head>
@@ -90,6 +94,27 @@ async function loadQuota() {
 const EXPECTED_SEC = 300;
 const STAGES = [[0, "☁️ 喚醒伺服器"], [45, "✍️ 寫故事中"], [80, "🎙️ 錄音中"], [250, "🪄 換成皓宇的聲音"]];
 let timer = null;
+// 倍速：所有播放器共用同一個設定，並記在瀏覽器裡，下次打開還是同一個速度
+const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5];
+let speed = Number(localStorage.getItem("speed")) || 1.0;
+function applySpeed(a) { a.defaultPlaybackRate = a.playbackRate = speed; }
+function speedControl(audio) {
+  const wrap = Object.assign(document.createElement("label"), { className: "speed" });
+  const sel = document.createElement("select");
+  sel.className = "speed-select";
+  for (const v of SPEEDS) sel.add(new Option(v.toFixed(1) + "x", v, false, v === speed));
+  sel.addEventListener("change", () => {
+    speed = Number(sel.value);
+    localStorage.setItem("speed", speed);
+    document.querySelectorAll("audio").forEach(applySpeed);
+    document.querySelectorAll(".speed-select").forEach(o => { o.value = speed; });
+  });
+  audio.addEventListener("loadedmetadata", () => applySpeed(audio));
+  audio.addEventListener("play", () => applySpeed(audio));
+  applySpeed(audio);
+  wrap.append("播放速度", sel);
+  audio.after(wrap);
+}
 // 手機和部分瀏覽器只允許「使用者點擊當下」開始播放；先在點擊時用一段無聲音檔解鎖播放器
 const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
 function unlockAudio() {
@@ -139,6 +164,7 @@ async function loadShelf() {
           { controls: true, preload: "none", src: `${API}/api/stories/${st.id}/audio` });
         const t = Object.assign(document.createElement("div"), { className: "text", textContent: st.story });
         d.append(a, t);
+        speedControl(a);
         a.play().catch(() => {});
       });
       return d;
@@ -193,6 +219,7 @@ $("form").addEventListener("submit", async e => {
     $("go").disabled = $("random").disabled = false;
   }
 });
+speedControl($("audio"));
 loadQuota();
 loadShelf();
 </script>
